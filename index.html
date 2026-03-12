@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Morse Translator V2.0</title>
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg:       #080e17;
+      --bg2:      #0c1520;
+      --surface:  #111d2e;
+      --surface2: #172438;
+      --border:   #1e3150;
+      --accent:   #00d4ff;
+      --accent2:  #0077ff;
+      --danger:   #ff4d6d;
+      --warn:     #ffb347;
+      --text:     #dce8f5;
+      --muted:    #5a7a9a;
+      --mono:     'Share Tech Mono', monospace;
+      --body:     'Outfit', sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--body);
+    }
+
+    /* Scanline overlay */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,212,255,0.015) 2px,
+        rgba(0,212,255,0.015) 4px
+      );
+      pointer-events: none;
+      z-index: 999;
+    }
+
+    .app {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 20px 16px 80px;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 24px;
+    }
+
+    .logo {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .logo-text {
+      font-family: var(--mono);
+      font-size: 20px;
+      color: var(--accent);
+      text-shadow: 0 0 18px rgba(0,212,255,0.5);
+      letter-spacing: 2px;
+    }
+
+    .logo-version {
+      font-size: 11px;
+      color: var(--muted);
+      font-family: var(--mono);
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    /* Lang buttons */
+    .lang-group {
+      display: flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .lang-btn {
+      padding: 5px 10px;
+      font-size: 11px;
+      font-family: var(--mono);
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all .2s;
+      border-right: 1px solid var(--border);
+    }
+
+    .lang-btn:last-child { border-right: none; }
+
+    .lang-btn:hover,
+    .lang-btn.active {
+      background: var(--accent2);
+      color: white;
+    }
+
+    /* Icon buttons */
+    .icon-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      width: 32px;
+      height: 32px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all .2s;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      box-shadow: 0 0 10px rgba(0,212,255,0.2);
+    }
+
+    /* Section labels */
+    .section-label {
+      font-size: 10px;
+      font-family: var(--mono);
+      color: var(--muted);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .char-count {
+      font-size: 10px;
+      font-family: var(--mono);
+      color: var(--muted);
+    }
+
+    .char-count.warn { color: var(--warn); }
+    .char-count.danger { color: var(--danger); }
+
+    /* Textareas */
+    .textarea-wrap {
+      position: relative;
+      margin-bottom: 6px;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 120px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-size: 13px;
+      font-family: var(--body);
+      resize: vertical;
+      transition: border-color .2s, box-shadow .2s;
+      line-height: 1.6;
+    }
+
+    textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(0,212,255,0.08);
+    }
+
+    #output {
+      font-family: var(--mono);
+      letter-spacing: 1px;
+      font-size: 13px;
+      background: var(--surface2);
+    }
+
+    /* Warning banner */
+    .warn-banner {
+      background: rgba(255,179,71,0.08);
+      border: 1px solid rgba(255,179,71,0.3);
+      border-radius: 6px;
+      padding: 7px 12px;
+      font-size: 11px;
+      color: var(--warn);
+      font-family: var(--mono);
+      margin-bottom: 8px;
+      display: none;
+    }
+
+    .warn-banner.show { display: block; }
+
+    /* Middle swap row */
+    .swap-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin: 10px 0;
+    }
+
+    .swap-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 6px 16px;
+      font-size: 12px;
+      font-family: var(--mono);
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all .2s;
+      letter-spacing: 1px;
+    }
+
+    .swap-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      box-shadow: 0 0 12px rgba(0,212,255,0.15);
+    }
+
+    /* Controls */
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 7px 14px;
+      font-size: 12px;
+      font-family: var(--mono);
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all .2s;
+      letter-spacing: .5px;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      background: var(--surface2);
+      border-color: var(--accent);
+    }
+
+    .btn-primary {
+      background: var(--accent2);
+      border-color: var(--accent2);
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background: #0068dd;
+      box-shadow: 0 0 16px rgba(0,119,255,0.35);
+    }
+
+    .btn-danger:hover {
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+
+    /* Speed */
+    .speed-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: auto;
+    }
+
+    .speed-label {
+      font-size: 10px;
+      font-family: var(--mono);
+      color: var(--muted);
+      letter-spacing: 1px;
+    }
+
+    input[type=range] {
+      -webkit-appearance: none;
+      width: 90px;
+      height: 4px;
+      background: var(--border);
+      border-radius: 2px;
+      outline: none;
+    }
+
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--accent);
+      cursor: pointer;
+      box-shadow: 0 0 8px rgba(0,212,255,0.6);
+    }
+
+    /* Sound visualizer dots */
+    .dot-row {
+      display: flex;
+      gap: 4px;
+      align-items: flex-end;
+      height: 18px;
+      margin-left: 4px;
+    }
+
+    .dot {
+      width: 3px;
+      border-radius: 2px;
+      background: var(--accent);
+      opacity: 0.2;
+      transition: height .1s, opacity .1s;
+    }
+
+    .dot.active { opacity: 1; }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      bottom: 60px;
+      left: 50%;
+      transform: translateX(-50%) translateY(4px);
+      background: var(--accent2);
+      color: white;
+      padding: 6px 16px;
+      font-size: 11px;
+      font-family: var(--mono);
+      border-radius: 20px;
+      opacity: 0;
+      transition: opacity .25s, transform .25s;
+      pointer-events: none;
+      letter-spacing: 1px;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Footer */
+    footer {
+      position: fixed;
+      bottom: 0; left: 0;
+      width: 100%;
+      height: 40px;
+      background: rgba(8,14,23,0.95);
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-family: var(--mono);
+      color: var(--muted);
+      letter-spacing: 1px;
+      backdrop-filter: blur(8px);
+    }
+
+    /* Modal */
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,.65);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+      backdrop-filter: blur(4px);
+    }
+
+    .modal.open { display: flex; }
+
+    .modal-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+      max-width: 380px;
+      width: 100%;
+      box-shadow: 0 24px 60px rgba(0,0,0,.6);
+    }
+
+    .modal-title {
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--accent);
+      letter-spacing: 2px;
+      margin-bottom: 14px;
+    }
+
+    .modal-list {
+      list-style: none;
+      padding: 0;
+    }
+
+    .modal-list li {
+      font-size: 12px;
+      color: var(--muted);
+      padding: 5px 0;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      gap: 8px;
+    }
+
+    .modal-list li::before {
+      content: '▸';
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .modal-list li:last-child { border-bottom: none; }
+
+    /* Light theme */
+    .light {
+      --bg: #f0f4f8;
+      --bg2: #e2e8f0;
+      --surface: #ffffff;
+      --surface2: #f7fafc;
+      --border: #c9d6e3;
+      --text: #0f1f33;
+      --muted: #6b88a4;
+    }
+
+    .rtl { direction: rtl; }
+
+    /* Animations */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .app > * {
+      animation: fadeIn .4s ease both;
+    }
+
+    .app > *:nth-child(1) { animation-delay: .05s; }
+    .app > *:nth-child(2) { animation-delay: .1s; }
+    .app > *:nth-child(3) { animation-delay: .15s; }
+    .app > *:nth-child(4) { animation-delay: .2s; }
+  </style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="logo">
+      <span class="logo-text" id="title">MORSE</span>
+      <span class="logo-version">V2.0</span>
+    </div>
+    <div class="header-actions">
+      <div class="lang-group">
+        <button class="lang-btn active" data-lang="en">EN</button>
+        <button class="lang-btn" data-lang="th">TH</button>
+        <button class="lang-btn" data-lang="jp">JP</button>
+        <button class="lang-btn" data-lang="ar">AR</button>
+      </div>
+      <button class="icon-btn" id="themeBtn" title="Toggle theme">◑</button>
+      <button class="icon-btn" id="aboutBtn" title="About">?</button>
+    </div>
+  </div>
+
+  <!-- Input area -->
+  <div>
+    <div class="section-label">
+      <span id="inputLabel">INPUT</span>
+      <span class="char-count" id="charCount">0 / 300</span>
+    </div>
+    <div class="textarea-wrap">
+      <textarea id="input" maxlength="300" spellcheck="false"></textarea>
+    </div>
+    <div class="warn-banner" id="warnBanner"></div>
+  </div>
+
+  <!-- Swap row -->
+  <div class="swap-row">
+    <button class="swap-btn" id="translateBtn">▶ TRANSLATE</button>
+    <button class="swap-btn" id="swapBtn">⇅ SWAP</button>
+    <button class="swap-btn" id="clearBtn">✕ CLEAR</button>
+  </div>
+
+  <!-- Output area -->
+  <div>
+    <div class="section-label">
+      <span id="outputLabel">OUTPUT</span>
+      <div class="dot-row" id="dotRow">
+        <div class="dot" style="height:6px"></div>
+        <div class="dot" style="height:10px"></div>
+        <div class="dot" style="height:14px"></div>
+        <div class="dot" style="height:10px"></div>
+        <div class="dot" style="height:6px"></div>
+      </div>
+    </div>
+    <textarea id="output" readonly></textarea>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <button class="btn btn-primary" id="copyBtn">⎘ COPY</button>
+    <button class="btn" id="vibeBtn">〜 VIBE ON</button>
+    <button class="btn" id="soundBtn">♪ SOUND ON</button>
+    <div class="speed-wrap">
+      <span class="speed-label">SPD</span>
+      <input type="range" id="speed" min="1" max="5" value="3">
+      <span class="speed-label" id="speedVal">3</span>
+    </div>
+  </div>
+
+</div>
+
+<div id="toast"></div>
+
+<!-- Modal -->
+<div class="modal" id="aboutModal">
+  <div class="modal-box">
+    <div class="modal-title" id="aboutTitle">HOW TO USE</div>
+    <ul class="modal-list" id="aboutList"></ul>
+    <button class="btn btn-primary" id="closeModal" style="margin-top:16px;width:100%"></button>
+  </div>
+</div>
+
+<footer id="footer"></footer>
+
+<script>
+/* ===== STATE ===== */
+const state = {
+  lang: "en",
+  vibration: true,
+  sound: true,
+  typing: false,
+  timeout: null,
+  fullText: "",
+  speed: 3,
+  debounce: null,
+  audioCtx: null,
+};
+
+/* ===== MORSE MAP ===== */
+const morse = {
+  A:".-",B:"-...",C:"-.-.",D:"-..",E:".",
+  F:"..-.",G:"--.",H:"....",I:"..",J:".---",
+  K:"-.-",L:".-..",M:"--",N:"-.",O:"---",
+  P:".--.",Q:"--.-",R:".-.",S:"...",
+  T:"-",U:"..-",V:"...-",W:".--",
+  X:"-..-",Y:"-.--",Z:"--..",
+  0:"-----",1:".----",2:"..---",
+  3:"...--",4:"....-",5:".....",
+  6:"-....",7:"--...",8:"---..",9:"----."
+};
+const reverse = Object.fromEntries(Object.entries(morse).map(([k,v])=>[v,k]));
+const SUPPORTED = new Set(Object.keys(morse));
+
+/* ===== I18N ===== */
+const tData = {
+  en:{
+    title:"MORSE TRANSLATOR",
+    inputLabel:"INPUT",
+    outputLabel:"OUTPUT",
+    translate:"▶ TRANSLATE",
+    copy:"⎘ COPY",
+    vibeOn:"〜 VIBE ON",vibeOff:"〜 VIBE OFF",
+    soundOn:"♪ SOUND ON",soundOff:"♪ SOUND OFF",
+    about:"?",aboutTitle:"HOW TO USE",
+    aboutList:[
+      "Type plain text → converts to Morse code",
+      "Type Morse (dots, dashes, /) → converts to text",
+      "Use / as word separator in Morse input",
+      "Double-click output area to skip animation",
+      "⇅ SWAP flips input and output instantly",
+      "Adjust speed slider (1 = slow, 5 = fast)"
+    ],
+    close:"CLOSE",
+    copied:"COPIED!",
+    warnUnsupported:"⚠ Unsupported characters skipped:",
+    footer:"Devdonlee × Claude — V2.0"
+  },
+  th:{
+    title:"เครื่องแปลมอร์ส",
+    inputLabel:"ข้อความเข้า",
+    outputLabel:"ผลลัพธ์",
+    translate:"▶ แปล",
+    copy:"⎘ คัดลอก",
+    vibeOn:"〜 สั่น เปิด",vibeOff:"〜 สั่น ปิด",
+    soundOn:"♪ เสียง เปิด",soundOff:"♪ เสียง ปิด",
+    about:"?",aboutTitle:"วิธีใช้งาน",
+    aboutList:[
+      "พิมพ์ข้อความภาษาอังกฤษ → แปลงเป็นมอร์ส",
+      "พิมพ์มอร์ส (จุด ขีด /) → แปลงเป็นข้อความ",
+      "ใช้ / แทนช่องว่างระหว่างคำในมอร์ส",
+      "ดับเบิลคลิกที่ผลลัพธ์เพื่อข้ามอนิเมชัน",
+      "⇅ สลับ input และ output ทันที",
+      "ปรับความเร็ว 1 (ช้า) ถึง 5 (เร็ว)"
+    ],
+    close:"ปิด",
+    copied:"คัดลอกแล้ว!",
+    warnUnsupported:"⚠ ข้ามอักขระที่ไม่รองรับ:",
+    footer:"Devdonlee × Claude — V2.0"
+  },
+  jp:{
+    title:"モールス翻訳機",
+    inputLabel:"入力",
+    outputLabel:"出力",
+    translate:"▶ 翻訳",
+    copy:"⎘ コピー",
+    vibeOn:"〜 バイブ ON",vibeOff:"〜 バイブ OFF",
+    soundOn:"♪ 音 ON",soundOff:"♪ 音 OFF",
+    about:"?",aboutTitle:"使い方",
+    aboutList:[
+      "英字テキストを入力 → モールス変換",
+      "モールス (. - /) を入力 → テキスト変換",
+      "/ は単語の区切りとして使用",
+      "出力エリアをダブルクリックでスキップ",
+      "⇅ で入出力を入れ替え",
+      "速度スライダーで調整 (1〜5)"
+    ],
+    close:"閉じる",
+    copied:"コピーしました",
+    warnUnsupported:"⚠ 非対応文字をスキップ:",
+    footer:"Devdonlee × Claude — V2.0"
+  },
+  ar:{
+    title:"مترجم مورس",
+    inputLabel:"الإدخال",
+    outputLabel:"النتيجة",
+    translate:"▶ ترجمة",
+    copy:"⎘ نسخ",
+    vibeOn:"〜 اهتزاز تشغيل",vibeOff:"〜 اهتزاز إيقاف",
+    soundOn:"♪ صوت تشغيل",soundOff:"♪ صوت إيقاف",
+    about:"?",aboutTitle:"طريقة الاستخدام",
+    aboutList:[
+      "اكتب نصاً إنجليزياً ← تحويل إلى مورس",
+      "اكتب مورس (. - /) ← تحويل إلى نص",
+      "استخدم / للفصل بين الكلمات",
+      "انقر مرتين على النتيجة لتخطي الحركة",
+      "⇅ لتبديل الإدخال والإخراج",
+      "اضبط السرعة من 1 إلى 5"
+    ],
+    close:"إغلاق",
+    copied:"تم النسخ!",
+    warnUnsupported:"⚠ تم تخطي الأحرف غير المدعومة:",
+    footer:"Devdonlee × Claude — V2.0"
+  }
+};
+
+/* ===== ELEMENTS ===== */
+const inputEl   = document.getElementById("input");
+const outputEl  = document.getElementById("output");
+const speedEl   = document.getElementById("speed");
+const speedVal  = document.getElementById("speedVal");
+const toastEl   = document.getElementById("toast");
+const warnEl    = document.getElementById("warnBanner");
+const charCount = document.getElementById("charCount");
+const dots      = document.querySelectorAll(".dot");
+
+/* ===== APPLY LANG ===== */
+function applyLang(lang) {
+  state.lang = lang;
+  const t = tData[lang];
+  document.documentElement.lang = lang;
+  document.getElementById("title").textContent      = t.title;
+  document.getElementById("inputLabel").textContent = t.inputLabel;
+  document.getElementById("outputLabel").textContent= t.outputLabel;
+  document.getElementById("translateBtn").textContent = t.translate;
+  document.getElementById("copyBtn").textContent    = t.copy;
+  document.getElementById("vibeBtn").textContent    = state.vibration ? t.vibeOn : t.vibeOff;
+  document.getElementById("soundBtn").textContent   = state.sound ? t.soundOn : t.soundOff;
+  document.getElementById("aboutTitle").textContent = t.aboutTitle;
+  document.getElementById("closeModal").textContent = t.close;
+  document.getElementById("footer").textContent     = t.footer;
+
+  const list = document.getElementById("aboutList");
+  list.innerHTML = "";
+  t.aboutList.forEach(item => {
+    const li = document.createElement("li");
+    li.textContent = item;
+    list.appendChild(li);
+  });
+
+  document.querySelectorAll(".lang-btn").forEach(b => {
+    b.classList.toggle("active", b.dataset.lang === lang);
+  });
+
+  document.body.classList.toggle("rtl", lang === "ar");
+}
+
+/* ===== CHAR COUNT ===== */
+inputEl.addEventListener("input", () => {
+  const len = inputEl.value.length;
+  charCount.textContent = `${len} / 300`;
+  charCount.className = "char-count" + (len > 250 ? " danger" : len > 200 ? " warn" : "");
+  clearTimeout(state.debounce);
+  state.debounce = setTimeout(translateNow, 200);
+});
+
+/* ===== SOUND ===== */
+function getAudioCtx() {
+  if (!state.audioCtx) state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return state.audioCtx;
+}
+
+function beep(freq = 650, duration = 80) {
+  if (!state.sound) return;
+  try {
+    const ctx = getAudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.frequency.value = freq;
+    osc.type = "sine";
+    gain.gain.setValueAtTime(0.18, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration / 1000);
+    osc.start(ctx.currentTime);
+    osc.stop(ctx.currentTime + duration / 1000);
+  } catch(e) {}
+}
+
+/* ===== DOT VISUALIZER ===== */
+let dotAnim = null;
+function animateDots(active) {
+  clearInterval(dotAnim);
+  dots.forEach(d => { d.classList.remove("active"); d.style.height = "6px"; });
+  if (!active) return;
+  dotAnim = setInterval(() => {
+    dots.forEach(d => {
+      const h = active ? (Math.random() * 14 + 4) : 6;
+      d.style.height = h + "px";
+      d.classList.toggle("active", active);
+    });
+  }, 120);
+}
+
+/* ===== ENGINE ===== */
+function stopTyping() {
+  clearTimeout(state.timeout);
+  state.typing = false;
+  animateDots(false);
+}
+
+function translateNow() {
+  stopTyping();
+  const val = inputEl.value.trim();
+  if (!val) { outputEl.value = ""; warnEl.classList.remove("show"); return; }
+  if (/^[.\-/\s]+$/.test(val)) decode(val);
+  else encode(val);
+}
+
+function encode(text) {
+  const skipped = [];
+  let result = "";
+  for (let c of text.toUpperCase()) {
+    if (c === " ") { result += "/ "; }
+    else if (SUPPORTED.has(c)) { result += morse[c] + " "; }
+    else if (c !== "\n") { skipped.push(c); }
+  }
+  showWarn(skipped);
+  typeEffect(result.trim());
+}
+
+function decode(text) {
+  let words = text.split(" / ");
+  let final = "";
+  for (let w of words) {
+    for (let l of w.trim().split(" ")) {
+      final += reverse[l] || "";
+    }
+    final += " ";
+  }
+  showWarn([]);
+  typeEffect(final.trim());
+}
+
+function showWarn(skipped) {
+  const t = tData[state.lang];
+  if (skipped.length > 0) {
+    warnEl.textContent = t.warnUnsupported + " " + [...new Set(skipped)].join(" ");
+    warnEl.classList.add("show");
+  } else {
+    warnEl.classList.remove("show");
+  }
+}
+
+function typeEffect(text) {
+  outputEl.value = "";
+  state.fullText = text;
+  state.typing = true;
+  animateDots(true);
+  let i = 0;
+  const delay = 65 * (6 - state.speed);
+
+  function type() {
+    if (i < text.length) {
+      outputEl.value += text[i];
+      const ch = text[i];
+      if (state.vibration && navigator.vibrate) {
+        if (ch === ".") navigator.vibrate(40);
+        if (ch === "-") navigator.vibrate(120);
+      }
+      if (ch === ".") beep(700, 60);
+      if (ch === "-") beep(550, 160);
+      i++;
+      state.timeout = setTimeout(type, delay);
+    } else {
+      state.typing = false;
+      animateDots(false);
+    }
+  }
+  type();
+}
+
+/* ===== EVENTS ===== */
+document.getElementById("translateBtn").addEventListener("click", translateNow);
+
+speedEl.addEventListener("input", () => {
+  state.speed = +speedEl.value;
+  speedVal.textContent = speedEl.value;
+});
+
+outputEl.addEventListener("dblclick", () => {
+  if (state.typing) {
+    clearTimeout(state.timeout);
+    outputEl.value = state.fullText;
+    state.typing = false;
+    animateDots(false);
+  }
+});
+
+document.getElementById("copyBtn").addEventListener("click", () => {
+  if (!outputEl.value) return;
+  navigator.clipboard.writeText(outputEl.value).then(() => {
+    showToast();
+  }).catch(() => {
+    // fallback
+    outputEl.select();
+    document.execCommand("copy");
+    showToast();
+  });
+});
+
+function showToast() {
+  const t = tData[state.lang];
+  toastEl.textContent = t.copied;
+  toastEl.classList.add("show");
+  setTimeout(() => toastEl.classList.remove("show"), 1400);
+}
+
+document.getElementById("swapBtn").addEventListener("click", () => {
+  stopTyping();
+  const tmp = inputEl.value;
+  inputEl.value = outputEl.value;
+  outputEl.value = tmp;
+  charCount.textContent = `${inputEl.value.length} / 300`;
+});
+
+document.getElementById("clearBtn").addEventListener("click", () => {
+  stopTyping();
+  inputEl.value = "";
+  outputEl.value = "";
+  warnEl.classList.remove("show");
+  charCount.textContent = "0 / 300";
+  charCount.className = "char-count";
+});
+
+document.getElementById("vibeBtn").addEventListener("click", () => {
+  state.vibration = !state.vibration;
+  applyLang(state.lang);
+});
+
+document.getElementById("soundBtn").addEventListener("click", () => {
+  state.sound = !state.sound;
+  // Unlock AudioContext on first interaction
+  if (state.sound) getAudioCtx();
+  applyLang(state.lang);
+});
+
+document.getElementById("themeBtn").addEventListener("click", () => {
+  document.body.classList.toggle("light");
+});
+
+const modal = document.getElementById("aboutModal");
+document.getElementById("aboutBtn").addEventListener("click", () => modal.classList.add("open"));
+document.getElementById("closeModal").addEventListener("click", () => modal.classList.remove("open"));
+modal.addEventListener("click", e => { if (e.target === modal) modal.classList.remove("open"); });
+
+document.querySelectorAll(".lang-btn").forEach(btn => {
+  btn.addEventListener("click", () => applyLang(btn.dataset.lang));
+});
+
+/* ===== INIT ===== */
+applyLang("en");
+</script>
+</body>
+</html>
